@@ -1,5 +1,5 @@
 """Image agent: one illustration per scene. Gemini image model (auto-discovered) -> Pollinations -> reuse."""
-import base64, io, os, re
+import base64, io, os, re, time
 from urllib.parse import quote
 import requests
 from PIL import Image, ImageStat
@@ -85,15 +85,35 @@ def _gemini_image(prompt, ref_path=None):
     raise last or RuntimeError("gemini image failed")
 
 
+_last_poll = [0.0]
+
+
 def _pollinations(prompt, seed):
-    hdr = {}
-    if os.environ.get("POLLINATIONS_TOKEN"):
-        hdr["Authorization"] = "Bearer " + os.environ["POLLINATIONS_TOKEN"]
-    r = requests.get("https://image.pollinations.ai/prompt/" + quote(prompt[:1200]), headers=hdr, timeout=150,
-                     params={"width": 864, "height": 1536, "model": "flux", "nologo": "true", "seed": seed})
-    if not r.ok or not r.headers.get("content-type", "").startswith("image"):
-        raise RuntimeError(f"pollinations {r.status_code}")
-    return r.content
+    """Free anonymous tier: one request at a time, >=45s apart per IP. Respect that (and Retry-After)."""
+    token = os.environ.get("POLLINATIONS_TOKEN")
+    gap = 6 if token else 47
+    hdr = {"Authorization": "Bearer " + token} if token else {}
+    for attempt in range(4):
+        wait = gap - (time.time() - _last_poll[0])
+        if wait > 0 and _last_poll[0]:
+            print(f"   pollinations: waiting {wait:.0f}s (rate limit)")
+            time.sleep(wait)
+        _last_poll[0] = time.time()
+        r = requests.get("https://image.pollinations.ai/prompt/" + quote(prompt[:1200]), headers=hdr, timeout=180,
+                         params={"width": 864, "height": 1536, "model": "flux", "nologo": "true", "seed": seed})
+        _last_poll[0] = time.time()
+        if r.ok and r.headers.get("content-type", "").startswith("image"):
+            return r.content
+        if r.status_code in (402, 429):
+            try:
+                ra = float(r.headers.get("Retry-After", 50))
+            except ValueError:
+                ra = 50
+            print(f"   pollinations {r.status_code}: retrying in {min(ra, 120):.0f}s")
+            time.sleep(min(ra, 120) + 2)
+            continue
+        raise RuntimeError(f"pollinations {r.status_code}: {r.text[:120]}")
+    raise RuntimeError("pollinations rate limited after retries")
 
 
 def _try(fn, out, label, idx, total, tries=2):
@@ -120,7 +140,7 @@ def generate_all(scenes, characters, outdir):
         if not ok and ref:
             ok = _try(lambda: _gemini_image(prompt, None), out, "gemini-noref", i, len(scenes), tries=1)
         if not ok:
-            ok = _try(lambda: _pollinations(prompt, 1000 + i), out, "pollinations", i, len(scenes))
+            ok = _try(lambda: _pollinations(prompt, 1000 + i), out, "pollinations", i, len(scenes), tries=1)
         if not ok:
             if not paths:
                 raise RuntimeError("could not generate the first image")
@@ -129,4 +149,8 @@ def generate_all(scenes, characters, outdir):
         paths.append(out)
         for c in sc["characters"]:
             refs[c] = out
+    unique, need = len(set(paths)), max(4, int(0.7 * len(paths)))
+    if unique < need:
+        raise RuntimeError(f"only {unique}/{len(paths)} unique images were generated (need {need}); "
+                           "not publishing a repetitive video. Check the [image] log lines above.")
     return paths
