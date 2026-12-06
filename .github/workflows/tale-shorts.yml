@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core libraqm0
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core libraqm0 libgl1 libegl1 libfontconfig1 libfreetype6
       - run: pip install -r requirements.txt
       - run: python -m talebot.main
         env:
@@ -34,7 +34,6 @@ jobs:
           REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
           TOPIC: ${{ github.event.inputs.topic }}
       - name: Save topic history
         if: success()
