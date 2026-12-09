@@ -1,0 +1,62 @@
+name: devotional-long
+on:
+  schedule:
+    - cron: "47 11 * * *"   # once a day, 11:47 UTC = 5:32 PM IST (separate from the Shorts schedule)
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Optional theme id (krishna-faith, shiva-trust, lakshmi-1111, hanuman-strength, ganesha-1111)"
+        required: false
+      seconds:
+        description: "Video length in seconds (default 150)"
+        required: false
+      dry_run:
+        description: "1 = render only, do not upload"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: devotional-long
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: pip install -r requirements.txt
+      - run: python -m devotional.main
+        env:
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}   # optional
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}     # optional
+          THEME: ${{ github.event.inputs.theme }}
+          VIDEO_SECONDS: ${{ github.event.inputs.seconds || '150' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == '1' && '1' || '0' }}
+      - name: Save theme history
+        if: success()
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add state/devotional_used.json
+          git commit -m "update devotional themes" || echo "nothing to commit"
+          git pull --rebase && git push
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: last-long-render
+          path: |
+            work/long.mp4
+            work/long_thumb.jpg
+          retention-days: 2
