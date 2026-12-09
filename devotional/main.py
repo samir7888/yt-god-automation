@@ -6,6 +6,7 @@ import json, math, os, random
 from pathlib import Path
 from PIL import Image
 from . import config, images
+from .focus import find_focus
 from .render import Slideshow
 
 
@@ -59,19 +60,27 @@ def main():
     got, bg = load_art(theme, need)
     if len(got) < 5:
         raise SystemExit(f"Only {len(got)} usable images found; need at least 5")
-    ims = [g[0] for g in got]
     credits = list(dict.fromkeys(g[1] for g in got))
-    random.shuffle(ims)
-    ims = (ims * math.ceil(need / len(ims)))[:need] if len(ims) < need else ims[:need]
-    # avoid the same art twice in a row when cycling
-    for i in range(1, len(ims)):
-        if ims[i] is ims[i - 1]:
-            j = (i + 2) % len(ims)
-            ims[i], ims[j] = ims[j], ims[i]
+    items = []
+    for im, _ in got:
+        fx, fy, found, size = find_focus(im)
+        items.append((im, (fx, fy), found))
+    with_face = [it for it in items if it[2]]
+    print(f"[faces] detected in {len(with_face)}/{len(items)} images")
+    # prefer pictures where a face was found; keep the others only if we need them to fill the video
+    pool = with_face if len(with_face) >= max(6, need // 2) else with_face + [it for it in items if not it[2]]
+    random.shuffle(pool)
+    seq = (pool * math.ceil(need / len(pool)))[:need]
+    for i in range(1, len(seq)):          # never show the same art twice in a row
+        if seq[i] is seq[i - 1]:
+            j = (i + 2) % len(seq)
+            seq[i], seq[j] = seq[j], seq[i]
+    ims = [s_[0] for s_ in seq]
+    foci = [s_[1] for s_ in seq]
 
     music = pick_music()
     print(f"[music] {music.name}")
-    show = Slideshow(theme, ims, D, bg_image=bg, seed=random.randrange(1 << 30))
+    show = Slideshow(theme, ims, D, bg_image=bg, seed=random.randrange(1 << 30), foci=foci)
     final, thumb = str(work / "long.mp4"), str(work / "long_thumb.jpg")
     show.thumbnail(thumb)
     show.render(final, music)

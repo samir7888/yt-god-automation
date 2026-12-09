@@ -34,28 +34,40 @@ def retro(im: Image.Image) -> Image.Image:
     return ImageEnhance.Contrast(out).enhance(1.04)
 
 
-def cover(im, tw, th):
+def cover(im, tw, th, focus=(0.5, 0.5), face_at=0.5):
+    """Scale to cover tw x th, cropping so the focus point stays in frame.
+    The focus lands at the horizontal centre and `face_at` of the height (when the crop allows)."""
     sc = max(tw / im.width, th / im.height)
     r = im.resize((max(tw, round(im.width * sc)), max(th, round(im.height * sc))), Image.LANCZOS)
-    x, y = (r.width - tw) // 2, (r.height - th) // 2
-    return r.crop((x, y, x + tw, y + th))
+    fx, fy = focus[0] * r.width, focus[1] * r.height
+    x = min(max(fx - tw / 2, 0), r.width - tw)
+    y = min(max(fy - th * face_at, 0), r.height - th)
+    return r.crop((round(x), round(y), round(x) + tw, round(y) + th)), (fx - round(x), fy - round(y))
 
 
 class Layer:
-    """One artwork with a slow Ken-Burns drift."""
+    """One artwork. Starts on the face and slowly pulls out (or pushes in towards it), never losing it."""
     HEAD = 1.22
+    ZOOM = 0.20   # extra zoom range on top of the base framing
 
-    def __init__(self, im, tw, th, flip):
+    def __init__(self, im, tw, th, flip, focus=(0.5, 0.3)):
         self.tw, self.th, self.flip = tw, th, flip
-        self.p = retro(cover(im, round(tw * self.HEAD), round(th * self.HEAD)))
+        crop, (px, py) = cover(im, round(tw * self.HEAD), round(th * self.HEAD), focus, face_at=0.46)
+        self.p = retro(crop)
+        self.f = (px, py)  # face position inside self.p
 
     def at(self, u):  # u in 0..1
         u = min(max(u, 0.0), 1.0)
-        z = self.HEAD * (1.0 + 0.11 * (u if not self.flip else 1 - u))
-        cw, ch = self.p.width / z, self.p.height / z
-        pan = (u - 0.5) * 0.03 * self.p.width * (-1 if self.flip else 1)
-        x0 = (self.p.width - cw) / 2 + pan
-        y0 = (self.p.height - ch) / 2
+        e = u * u * (3 - 2 * u)
+        k = (1 - e) if self.flip else e            # 1 = tightest on the face
+        zz = 1.0 + self.ZOOM * k
+        pw, ph = self.p.size
+        cw, ch = pw / self.HEAD / zz, ph / self.HEAD / zz
+        # view centre slides from the frame centre to (just above) the face as we zoom in
+        cx = pw / 2 + (self.f[0] - pw / 2) * k * 0.9
+        cy = ph / 2 + (self.f[1] - ph * 0.50) * k * 0.9 + ch * 0.06 * k
+        x0 = min(max(cx - cw / 2, 0), pw - cw)
+        y0 = min(max(cy - ch / 2, 0), ph - ch)
         return np.asarray(self.p.resize((self.tw, self.th), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch)), np.float32)
 
 
@@ -108,7 +120,7 @@ def blend_text(frame, ov, k=1.0):
 
 # ---------- the video --------------------------------------------------------
 class Slideshow:
-    def __init__(self, theme, images, duration, bg_image=None, seed=None):
+    def __init__(self, theme, images, duration, bg_image=None, seed=None, foci=None):
         rnd = random.Random(seed)
         self.theme, self.duration = theme, duration
         self.n = len(images)
@@ -116,7 +128,8 @@ class Slideshow:
         self.xf = min(CROSSFADE, self.seg / 2)
         self.framed = theme["layout"] == "framed"
         tw, th = (PANEL_W, H) if self.framed else (W, H)
-        self.layers = [Layer(im, tw, th, flip=(i % 2 == 1)) for i, im in enumerate(images)]
+        foci = foci or [(0.5, 0.3)] * len(images)
+        self.layers = [Layer(im, tw, th, flip=(i % 2 == 1), focus=foci[i]) for i, im in enumerate(images)]
         self.px = (W - PANEL_W) // 2
 
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -128,7 +141,7 @@ class Slideshow:
 
         if self.framed:
             src = bg_image or images[0]
-            bg = retro(cover(src, W, H)).filter(ImageFilter.GaussianBlur(3 if bg_image else 28))
+            bg = retro(cover(src, W, H)[0]).filter(ImageFilter.GaussianBlur(3 if bg_image else 28))
             self.bg = np.asarray(bg, np.float32) * 0.9
             ct = theme.get("corner_text", "")
             self.corners = [text_overlay(ct, 110, (14, 100), "lm", bold=True),
