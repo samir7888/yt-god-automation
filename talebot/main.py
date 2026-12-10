@@ -27,7 +27,7 @@ def main():
     print(f"[video]   {total:.1f}s -> {final}")
 
     hero = str(work / "hero.jpg")
-    stage.still(0, 1.6, hero)
+    stage.thumb_shot(hero)
     thumb = str(work / "thumb.jpg")
     thumbnail.make(hero, sb["thumb_text"], thumb)
 

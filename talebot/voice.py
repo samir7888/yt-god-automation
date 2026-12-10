@@ -4,7 +4,7 @@ import edge_tts
 
 VOICE = os.environ.get("TTS_VOICE", "hi-IN-MadhurNeural")   # deep male. Alternative: hi-IN-SwaraNeural
 FALLBACK = "hi-IN-SwaraNeural" if "Madhur" in VOICE else "hi-IN-MadhurNeural"
-RATE = os.environ.get("TTS_RATE", "+7%")
+RATE = os.environ.get("TTS_RATE", "+0%")
 PITCH = os.environ.get("TTS_PITCH", "-2Hz")
 
 

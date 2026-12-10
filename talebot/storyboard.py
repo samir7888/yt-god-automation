@@ -16,19 +16,19 @@ PROMPT = """You are the head writer and animation director of "Taleworn", a Hind
 
 TOPIC: {topic}
 
-Create a 60-75 second Short of 20 to 26 SHORT scenes.
+Create a 60-70 second Short of 16 to 22 scenes. Pace it like a calm, clear storyteller: the viewer must be able to read and absorb each line.
 
 STORY SHAPE (this is what makes people watch to the end)
 1. HOOK (scene 1, max 10 words): a startling question or claim with real stakes, aimed at the viewer ("सबसे ताकतवर अवतार कौन सा है?", "इस वरदान ने भगवान को भी हरा दिया"). Never a greeting, never "आज हम".
 2. OPEN LOOP (scene 2): promise the payoff in one short line ("जवाब आख़िर में चौंका देगा").
-3. ESCALATION (scenes 3 to ~18): 4-6 beats, each stronger than the last. Each beat has a concrete fact: a name, a number, a weapon, a boon, a place. One idea per scene. No filler, no recap, no abstract moralising.
+3. ESCALATION (scenes 3 to ~15): 4-6 beats, each stronger than the last. Each beat has a concrete fact: a name, a number, a weapon, a boon, a place. One idea per scene. No filler, no recap, no abstract moralising.
 4. TWIST (around 70-80%): something the viewer did not expect ("लेकिन असली खेल अब शुरू हुआ").
 5. PAYOFF: answer the hook clearly.
 6. LOOP + CTA (last 2 scenes): a line that echoes the hook so the video loops, then max 7 words asking to follow for more forgotten legends.
 
 NARRATION (Hindi)
 - Devanagari script ONLY (no English letters, no Roman Hindi). Write Sanskrit names as they are pronounced.
-- Each scene 5-10 words, a short punchy sentence in a gripping storyteller voice. Total 150-190 words.
+- Each scene 7-12 words, one clear sentence in a gripping but unhurried storyteller voice. Total 130-170 words.
 - Reverent toward deities and scriptures; no mockery, no communal or political commentary. Say "कथाओं के अनुसार" when stating story details and "कुछ कथाओं में" where traditions differ. Do not invent scriptural claims. No graphic gore.
 
 PACING AND LOOK (the 'new thing every 3 seconds' rule)
@@ -92,7 +92,7 @@ def _validate(d):
     chars = {str(k): normalize(dict(v, name=str(k))) for k, v in list(chars_in.items())[:6] if isinstance(v, dict)}
     lower = {k.lower(): k for k in chars}
     scenes = d.get("scenes") or []
-    if not 14 <= len(scenes) <= 32:
+    if not 12 <= len(scenes) <= 28:
         raise ValueError(f"bad scene count {len(scenes)}")
     out = []
     for i, s in enumerate(scenes):
@@ -152,7 +152,7 @@ def _validate(d):
     if longest > 16:
         raise ValueError(f"scene too long ({longest} words)")
     words = sum(len(s["narration"].split()) for s in out)
-    if not 110 <= words <= 240:
+    if not 100 <= words <= 220:
         raise ValueError(f"narration length {words} words")
     d["scenes"], d["characters"] = out, chars
     d["title"] = re.sub(r"\s+", " ", str(d.get("title", ""))).strip()[:95]
