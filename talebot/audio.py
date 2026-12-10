@@ -3,7 +3,7 @@ import glob, math, os, random, subprocess, wave
 import numpy as np
 from .voice import duration
 
-PRE, POST = 0.06, 0.14
+PRE, POST = 0.12, 0.32
 MUSIC_LUFS = os.environ.get("MUSIC_LUFS", "-27")   # background music loudness; voice is -16 LUFS, so music sits ~11 dB below it
 MUSIC_FILE = os.environ.get("MUSIC_FILE", "")      # optional: force one track from music/
 

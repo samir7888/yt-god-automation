@@ -87,11 +87,11 @@ class Stage:
 
     # ---------------------------------------------------------------- frame
     def plan_cuts(self, durs):
-        """Called once the real scene lengths are known: add a re-framing hard cut to every scene longer than ~3.2 s."""
+        """Called once the real scene lengths are known: add a re-framing hard cut to scenes longer than ~4.6 s."""
         for sc, D in zip(self.scenes, durs):
             sc.pop("cut_at", None)
-            if D >= 3.2:
-                sc["cut_at"] = D * 0.52
+            if D >= 4.6:
+                sc["cut_at"] = D * 0.55
                 if sc["actors"]:
                     a = sc["actors"][0]
                     xs = [b["x"] for b in sc["actors"]]
@@ -114,8 +114,8 @@ class Stage:
         sym = sc.get("symbol")
         if sym:
             alone = not sc["actors"]
-            symbols.draw(c, sym, W / 2, 880 if alone else 640, 290 if alone else 235, lt,
-                         icon_dy=0 if alone else -0.3, icon_k=0.62 if alone else 0.36)
+            symbols.draw(c, sym, W / 2, 800 if alone else 670, 185 if alone else 165, lt,
+                         icon_dy=0 if alone else -0.45, icon_k=0.62 if alone else 0.34)
         items = []
         n = len(sc["actors"])
         for k, a in enumerate(sc["actors"]):
