@@ -4,6 +4,8 @@ import numpy as np
 from .voice import duration
 
 PRE, POST = 0.06, 0.14
+MUSIC_LUFS = os.environ.get("MUSIC_LUFS", "-27")   # background music loudness; voice is -16 LUFS, so music sits ~11 dB below it
+MUSIC_FILE = os.environ.get("MUSIC_FILE", "")      # optional: force one track from music/
 
 
 def run(cmd):
@@ -32,6 +34,10 @@ def build_voice_track(audio_paths, seg_lens, workdir):
 
 def pick_music(music_dir="music"):
     tracks = [p for ext in ("mp3", "wav", "m4a", "ogg") for p in glob.glob(os.path.join(music_dir, f"*.{ext}"))]
+    if MUSIC_FILE:
+        forced = [t for t in tracks if os.path.basename(t) == MUSIC_FILE]
+        if forced:
+            return forced[0]
     return random.choice(tracks) if tracks else None
 
 
@@ -45,7 +51,7 @@ def audio_inputs_and_filter(voice, total, music_dir="music", sfx=None):
         mix_in = "[v1][duck]" + ("[fx]" if sfx else "")
         n_in = 3 if sfx else 2
         fc = (f"[1:a]loudnorm=I=-16:TP=-1.5:LRA=11,apad,atrim=0:{total:.3f},asplit=2[v1][v2];"
-              f"[2:a]aloop=loop=-1:size=2000000000,atrim=0:{total:.3f},volume=0.55,"
+              f"[2:a]loudnorm=I={MUSIC_LUFS}:TP=-3:LRA=7,aloop=loop=-1:size=2000000000,atrim=0:{total:.3f},"
               f"afade=t=in:d=1.5,afade=t=out:st={max(0, total - 2.5):.2f}:d=2.5[m];"
               f"[m][v2]sidechaincompress=threshold=0.03:ratio=10:attack=15:release=400[duck];"
               + (f"[3:a]volume=0.8[fx];" if sfx else "")

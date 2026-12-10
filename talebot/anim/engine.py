@@ -58,7 +58,7 @@ class Stage:
         if cut and lt >= cut:        # hard cut to a tighter re-frame: new shot every ~2-3 s keeps the eye busy
             e2 = ease((lt - cut) / max(0.1, D - cut))
             tx, ty = sc.get("cut_focus", (W / 2, GY - 330))
-            z = 1.5 + 0.22 * e2
+            z = sc.get("cut_zoom") or (1.5 + 0.22 * e2)
             cx, cy = tx, ty
             cx = max(W / (2 * z), min(W - W / (2 * z), cx))
             cy = max(H / (2 * z), min(H - H / (2 * z), cy))
@@ -114,7 +114,7 @@ class Stage:
         sym = sc.get("symbol")
         if sym:
             alone = not sc["actors"]
-            symbols.draw(c, sym, W / 2, 800 if alone else 640, 300 if alone else 235, lt,
+            symbols.draw(c, sym, W / 2, 880 if alone else 640, 290 if alone else 235, lt,
                          icon_dy=0 if alone else -0.3, icon_k=0.62 if alone else 0.36)
         items = []
         n = len(sc["actors"])
@@ -143,6 +143,40 @@ class Stage:
         c.restore()
         arr = self.surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)
         return np.ascontiguousarray(arr[:, :, :3])
+
+    FACE_POSES = ("roar", "cast", "idle", "pray", "laugh", "meditate", "point", "shoot", "grow", "bless")
+    BAD_POSES = ("attack", "fall", "kneel", "run", "walk", "fly", "sleep", "cry", "bow")
+
+    def pick_hero(self):
+        """Best thumbnail scene: one clear, face-forward main character (not a flailing attack pose)."""
+        best, score = (0, 0), -99
+        for i, sc in enumerate(self.scenes):
+            for k, a in enumerate(sc["actors"]):
+                v = (3 if a["action"] in self.FACE_POSES else 0) - (4 if a["action"] in self.BAD_POSES else 0)
+                v += 2 if a["emotion"] in ("angry", "serene") else 0
+                v += 2 if self.chars[a["id"]].s.get("aura") else 0
+                v += 1 if len(sc["actors"]) == 1 else 0
+                v += 1 if i < 3 else 0                       # the hook usually shows the star of the story
+                if v > score:
+                    best, score = (i, k), v
+        return best
+
+    def thumb_shot(self, path, pick=None):
+        """Tight head-and-shoulders shot of the hero character (vector-rendered, so it stays crisp)."""
+        from PIL import Image
+        i, k = pick or self.pick_hero()
+        sc = self.scenes[i]
+        keep = {kk: sc.get(kk) for kk in ("camera", "cut_at", "cut_focus", "cut_zoom", "symbol", "shake")}
+        actor = sc["actors"][k] if sc["actors"] else None
+        x = actor["x"] if actor else 0.5
+        sc.update(camera="static", cut_at=0.0, symbol=None, shake=False, cut_zoom=2.15,
+                  cut_focus=(x * W, GY - 600))
+        try:
+            img = self.frame(i, 1.2, 3.0)
+        finally:
+            sc.update(keep)
+        Image.fromarray(img).save(path, "JPEG", quality=95)
+        return path
 
     def still(self, i, lt, path):
         from PIL import Image

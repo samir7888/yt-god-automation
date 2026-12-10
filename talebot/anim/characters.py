@@ -153,6 +153,20 @@ class Character:
             c.drawLine(p[0], p[1], q[0], q[1], strokep(OUT, w + 8))
         c.drawLine(a[0], a[1], j[0], j[1], strokep(color2 or color, w1))
         c.drawLine(j[0], j[1], e[0], e[1], strokep(color, w2))
+        # volume: soft highlight on the lit side, shadow on the other, joint cap
+        for p, q, w, col_ in ((a, j, w1, color2 or color), (j, e, w2, color)):
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            L = math.hypot(dx, dy) or 1.0
+            nx, ny = -dy / L, dx / L
+            if nx + ny > 0:
+                nx, ny = -nx, -ny
+            o = w * 0.22
+            c.drawLine(p[0] + nx * o, p[1] + ny * o, q[0] + nx * o, q[1] + ny * o,
+                       strokep(mix(col_, (255, 255, 255), 0.34), w * 0.26, 120))
+            c.drawLine(p[0] - nx * o * 1.5, p[1] - ny * o * 1.5, q[0] - nx * o * 1.5, q[1] - ny * o * 1.5,
+                       strokep(shade(col_, 0.72), w * 0.24, 90))
+        c.drawCircle(j[0], j[1], w2 * 0.5, fillp(color))
+        c.drawCircle(j[0] - w2 * 0.12, j[1] - w2 * 0.14, w2 * 0.2, fillp(mix(color, (255, 255, 255), 0.35), 120))
 
     def _arm(self, c, a, j, e, far):
         f = 0.82 if far else 1.0
@@ -166,15 +180,26 @@ class Character:
         elif self.s["upper"] == "armor":
             c.drawCircle(a[0], a[1], w * 0.75, fillp(shade(GOLD, f)))
             c.drawCircle(a[0], a[1], w * 0.75, strokep(OUT, 4))
-        c.drawCircle(e[0], e[1], 16, fillp(skin))
-        c.drawCircle(e[0], e[1], 16, strokep(OUT, 4))
+        dx, dy = e[0] - j[0], e[1] - j[1]
+        L = math.hypot(dx, dy) or 1.0
+        ux, uy = dx / L, dy / L
+        wx, wy = e[0] - ux * 18, e[1] - uy * 18
+        c.drawCircle(wx, wy, (w - 5) / 2 + 2, strokep(shade(GOLD, f), 6))          # bangle
+        c.drawCircle(wx, wy, (w - 5) / 2 + 2, strokep((255, 240, 170), 2, 150))
+        oval(c, e[0] + ux * 5 - uy * 11, e[1] + uy * 5 + ux * 11, 8, 11, skin, 3)   # thumb
+        c.drawCircle(e[0] + ux * 4, e[1] + uy * 4, 17, fillp(skin))
+        c.drawCircle(e[0] + ux * 4, e[1] + uy * 4, 17, strokep(OUT, 4))
+        c.drawCircle(e[0] + ux * 1 - 4, e[1] + uy * 1 - 5, 6, fillp(mix(skin, (255, 255, 255), 0.35), 130))
 
     def _leg(self, c, a, j, e, far):
         f = 0.82 if far else 1.0
         skin = shade(self.skin, f)
         w = 40 if self.SX < 70 else 50
         self._limb(c, a, j, e, w, w - 8, skin)
+        ax, ay = e[0] + (j[0] - e[0]) * 0.18, e[1] + (j[1] - e[1]) * 0.18
+        c.drawCircle(ax, ay, (w - 8) / 2 + 1, strokep(shade(GOLD, f), 6))                # anklet
         oval(c, e[0] + 12, e[1] - 4, 30, 14, shade(self.outfit2, 0.9) if self.s["lower"] == "none" else skin, 4)
+        oval(c, e[0] + 6, e[1] - 9, 16, 5, mix(skin, (255, 255, 255), 0.3), 0, alpha=110)
 
     def _crossed_legs(self, c):
         oval(c, 0, -32, 142 * self.SX / 58, 36, self.cloth_color(), 5)
@@ -203,8 +228,10 @@ class Character:
         path.quadTo(P[0] - hx * flare + sway * 0.4, (top + bottom) / 2, P[0] - hx * 1.25, top)
         path.close()
         col_ = self.cloth_color() if not long else self.outfit
-        outlined(c, path, col_, 5)
+        c.drawPath(path, lin_paint(0, top, 0, bottom, [mix(col_, (255, 255, 255), 0.16), col_, shade(col_, 0.8)]))
+        c.drawPath(path, strokep(OUT, 5))
         c.drawLine(P[0] - hx * flare + sway, bottom - 4, P[0] + hx * flare + sway, bottom - 4, strokep(GOLD, 8))
+        c.drawLine(P[0] - hx * flare + sway, bottom - 14, P[0] + hx * flare + sway, bottom - 14, strokep((170, 40, 50), 4))
         for k in (-0.4, 0.1, 0.55):
             c.drawLine(P[0] + hx * k, top + 24, P[0] + hx * k * 1.3 + sway * 0.7, bottom - 18,
                        strokep(shade(col_, 0.8), 3))
@@ -221,7 +248,13 @@ class Character:
         c.rotate(lean)
         path = smooth(pts)
         base = self.skin if s["upper"] == "bare" else (self.outfit if s["upper"] == "tunic" else (66, 76, 98))
-        outlined(c, path, base, 5)
+        if s["upper"] in ("bare", "tunic"):
+            c.drawPath(path, lin_paint(0, -TLs, 0, 0, [mix(base, (255, 255, 255), 0.2), base, shade(base, 0.80)]))
+            c.drawPath(path, strokep(OUT, 5))
+            c.drawPath(smooth([(-SX * 0.92, -TLs * 0.9), (-SX * 0.7, -TLs * 0.9), (-SX * 0.62, -TLs * 0.4), (-SX * 0.78, -TLs * 0.4)]),
+                       fillp(mix(base, (255, 255, 255), 0.4), 70))               # rim light
+        else:
+            outlined(c, path, base, 5)
         if s["upper"] == "bare":
             c.drawLine(-SX * 0.5, -TLs * 0.86, -8, -TLs * 0.8, strokep(shade(self.skin, 0.82), 3))
             c.drawLine(SX * 0.5, -TLs * 0.86, 8, -TLs * 0.8, strokep(shade(self.skin, 0.82), 3))
@@ -247,6 +280,8 @@ class Character:
             c.drawPath(g, strokep((255, 235, 150), 3))
             if "garland" in s["extras"]:
                 c.drawPath(g, strokep((240, 90, 130), 6, 200))
+            c.drawCircle(0, -TLs * 0.72 + 2, 11, fillp(GOLD)); c.drawCircle(0, -TLs * 0.72 + 2, 11, strokep(OUT, 3))
+            c.drawCircle(0, -TLs * 0.72 + 2, 6, fillp((210, 40, 70))); c.drawCircle(-2, -TLs * 0.72, 2, fillp((255, 220, 230)))
         if "snake" in s["extras"]:
             sn = skia.Path()
             sn.moveTo(-SX * 0.7, -TLs + 2)
@@ -256,6 +291,7 @@ class Character:
             oval(c, SX * 0.82, -TLs * 0.5, 13, 9, (80, 160, 110), 3)
         c.drawRect(skia.Rect.MakeLTRB(-HX * 1.15, -14, HX * 1.15, 2), fillp(GOLD))   # belt
         c.drawRect(skia.Rect.MakeLTRB(-HX * 1.15, -14, HX * 1.15, 2), strokep(OUT, 3))
+        c.drawCircle(0, -6, 8, fillp((210, 40, 70))); c.drawCircle(0, -6, 8, strokep(OUT, 2.5))
         c.restore()
 
     def _tail(self, c, P, t):
@@ -339,6 +375,8 @@ class Character:
                 c.drawPath(p, strokep(OUT, 4))
             else:
                 oval(c, x, ey, 11.5 * sz, 9.5 * sz * k, glow or (250, 250, 248), 3)
+                lid = skia.Path(); lid.moveTo(x - 13 * sz, ey + 1); lid.quadTo(x, ey - 13 * sz * max(k, 0.6), x + 13 * sz, ey + 1)
+                c.drawPath(lid, strokep(OUT, 5))
                 c.drawCircle(x + 2.5, ey, 5.4 * sz, fillp(iris))
                 c.drawCircle(x + 4.5, ey - 2, 1.8 * sz, fillp((255, 255, 255)))
             inner, outer = x - sx * 12 * sz, x + sx * 15 * sz
@@ -382,6 +420,9 @@ class Character:
             oval(c, 52, 2, 9, 15, skin, 3)
         face = smooth([(-54, -8), (-49, -48), (0, -66), (49, -48), (54, -8), (42, 40 if not fem else 36), (0, 62 if not fem else 56), (-42, 40 if not fem else 36)])
         outlined(c, face, skin, 5)
+        oval(c, -18, -34, 22, 9, mix(skin, (255, 255, 255), 0.4), 0, alpha=75)          # forehead light
+        for sx in (-1, 1):
+            oval(c, sx * 28 + 4, 16, 14, 9, mix(skin, (235, 90, 90), 0.5), 0, alpha=85)  # cheeks
         if s["crown"] not in ("turban",):
             cap = smooth([(-57, -6), (-58, -44), (-30, -71), (0, -77), (30, -71), (58, -44), (57, -6), (44, -30), (20, -43), (0, -40), (-20, -43), (-44, -30)])
             outlined(c, cap, hair, 4)
@@ -396,8 +437,12 @@ class Character:
         self._mouth(c, emo, y=37 if not (demon or "moustache" in s["extras"]) else 40, fem=fem)
         if fem:
             c.drawCircle(4, -30, 4.5, fillp((200, 30, 50)))
-            for sx in (-1, 1):
-                c.drawCircle(sx * 54, 24, 6, fillp(GOLD))
+        elif not demon and "tilak" not in s["extras"] and s["crown"] in ("kirita", "jata"):
+            c.drawLine(4, -48, 4, -33, strokep((225, 50, 50), 5))                          # tilak
+            c.drawLine(-6, -50, 14, -50, strokep((240, 240, 235), 2.5))
+        for sx in (-1, 1):                                                                 # earrings
+            c.drawCircle(sx * 54, 24, 6, fillp(GOLD)); c.drawCircle(sx * 54, 24, 6, strokep(OUT, 2))
+            oval(c, sx * 54, 38, 4.5, 8, (210, 40, 70), 2)
         if demon or "fangs" in s["extras"]:
             for sx in (-1, 1):
                 c.drawPath(poly([(sx * 11 + 4, 37), (sx * 5 + 4, 37), (sx * 8 + 4, 52)]), fillp((250, 250, 245)))
@@ -478,15 +523,23 @@ class Character:
         k = self.s["crown"]
         gold = shade(GOLD, dark)
         if k == "kirita":
-            band = poly([(-47, -48), (47, -48), (46, -66), (-46, -66)])
-            tier = poly([(-42, -66), (-30, -112), (-16, -104), (0, -168), (16, -104), (30, -112), (42, -66)])
-            outlined(c, tier, gold, 5)
-            outlined(c, band, shade(GOLD, 0.9 * dark), 4)
-            c.drawCircle(0, -112, 9, fillp((200, 40, 60)))
-            c.drawCircle(0, -112, 9, strokep(OUT, 3))
-            for x in (-26, 26):
-                c.drawCircle(x, -77, 5, fillp((60, 140, 220)))
-            c.drawCircle(0, -146, 6, fillp((60, 180, 120)))
+            for sx in (-1, 1):                                          # ear flares
+                outlined(c, poly([(sx * 44, -52), (sx * 70, -78), (sx * 62, -48)]), shade(GOLD, 0.9 * dark), 4)
+            band = poly([(-48, -46), (48, -46), (47, -68), (-47, -68)])
+            tier2 = poly([(-44, -68), (-34, -108), (-18, -98), (-8, -140), (0, -128), (8, -140), (18, -98), (34, -108), (44, -68)])
+            tier3 = poly([(-22, -112), (0, -186), (22, -112), (10, -122), (0, -150), (-10, -122)])
+            c.drawPath(tier2, lin_paint(0, -140, 0, -68, [mix(gold, (255, 255, 255), 0.3), gold, shade(gold, 0.8)]))
+            c.drawPath(tier2, strokep(OUT, 5))
+            c.drawPath(tier3, lin_paint(0, -186, 0, -112, [mix(gold, (255, 255, 255), 0.4), gold]))
+            c.drawPath(tier3, strokep(OUT, 4))
+            c.drawPath(band, lin_paint(0, -68, 0, -46, [mix(gold, (255, 255, 255), 0.25), shade(gold, 0.85)]))
+            c.drawPath(band, strokep(OUT, 4))
+            for x in (-34, -17, 0, 17, 34):                             # jewel row
+                c.drawCircle(x, -57, 5.5, fillp((60, 140, 220) if x % 2 else (210, 40, 70)))
+                c.drawCircle(x, -57, 5.5, strokep(OUT, 1.8))
+            c.drawCircle(0, -112, 11, fillp((210, 40, 70))); c.drawCircle(0, -112, 11, strokep(OUT, 3))
+            c.drawCircle(-3, -115, 3.5, fillp((255, 210, 220)))
+            c.drawCircle(0, -158, 6, fillp((60, 190, 130))); c.drawCircle(0, -158, 6, strokep(OUT, 2))
         elif k == "jata":
             oval(c, 0, -96, 36, 44, self.hair, 5)
             for x in (-18, 0, 18):

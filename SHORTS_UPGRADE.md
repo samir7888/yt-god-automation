@@ -16,3 +16,8 @@ caption box with gold keywords, a new visual every 2-4 seconds.
 | Metadata | description starts with the hook, adds an English keyword line and follow CTA |
 
 Test offline: see `/talebot` modules; captions need `fonts-noto-core` + `libraqm0` (already in `tale-shorts.yml`).
+
+## Round 2: music level, thumbnail, puppet polish
+- **Music:** one random track from `music/` (or force one with `MUSIC_FILE="name.mp3"`), loudness-normalised to `MUSIC_LUFS` (default -27, about 11 dB under the voice) and ducked further while the voice speaks.
+- **Thumbnail** (`talebot/thumbnail.py`, `Stage.thumb_shot/pick_hero`): tight head-and-shoulders shot of the hero character in a face-forward pose, glowing rays, giant yellow/white outlined Hindi headline, red "अनसुनी कथा" badge, vignette. Always < 2 MB.
+- **Puppets:** shaded limbs with highlights, bangles/anklets/thumbs, gradient skin and cloth, jewelled necklace and belt, blush, earrings, tilak, eyelids, taller multi-tier jewelled kirita crown.
