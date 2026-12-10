@@ -6,6 +6,7 @@ from .characters import Character
 from . import actions
 from .world import World, W, H, GY
 from .skx import ease
+from . import symbols
 
 FPS = 30
 CAMERAS = ["static", "zoom_in", "zoom_out", "pan_left", "pan_right", "tilt_up", "tilt_down", "push_in"]
@@ -53,6 +54,17 @@ class Stage:
         fx, fy = sc["focus"]
         mv = sc["camera"]
         z, cx, cy = 1.0, W / 2, H / 2
+        cut = sc.get("cut_at")
+        if cut and lt >= cut:        # hard cut to a tighter re-frame: new shot every ~2-3 s keeps the eye busy
+            e2 = ease((lt - cut) / max(0.1, D - cut))
+            tx, ty = sc.get("cut_focus", (W / 2, GY - 330))
+            z = 1.5 + 0.22 * e2
+            cx, cy = tx, ty
+            cx = max(W / (2 * z), min(W - W / (2 * z), cx))
+            cy = max(H / (2 * z), min(H - H / (2 * z), cy))
+            if sc.get("shake"):
+                cx += 8 * math.sin(lt * 61); cy += 8 * math.cos(lt * 53)
+            return z, cx, cy
         if mv in ("zoom_in", "push_in"):
             z = 1 + (0.65 if mv == "push_in" else 0.32) * e
             cx, cy = W / 2 + (fx * W - W / 2) * e, H / 2 + (fy * H - H / 2) * e
@@ -74,6 +86,21 @@ class Stage:
         return z, cx, cy
 
     # ---------------------------------------------------------------- frame
+    def plan_cuts(self, durs):
+        """Called once the real scene lengths are known: add a re-framing hard cut to every scene longer than ~3.2 s."""
+        for sc, D in zip(self.scenes, durs):
+            sc.pop("cut_at", None)
+            if D >= 3.2:
+                sc["cut_at"] = D * 0.52
+                if sc["actors"]:
+                    a = sc["actors"][0]
+                    xs = [b["x"] for b in sc["actors"]]
+                    sc["cut_focus"] = (min(max(sum(xs) / len(xs), 0.3), 0.7) * W if len(xs) > 1 else a["x"] * W, GY - 360)
+                elif sc.get("symbol"):
+                    sc["cut_focus"] = (W / 2, 800)
+                else:
+                    sc["cut_at"] = None
+
     def frame(self, i, lt, D):
         sc, world = self.scenes[i], self.worlds[i]
         c = self.surface.getCanvas()
@@ -84,6 +111,11 @@ class Stage:
         c.scale(z, z)
         c.translate(-cx, -cy)
         world.draw_back(c, lt, camx)
+        sym = sc.get("symbol")
+        if sym:
+            alone = not sc["actors"]
+            symbols.draw(c, sym, W / 2, 800 if alone else 640, 300 if alone else 235, lt,
+                         icon_dy=0 if alone else -0.3, icon_k=0.62 if alone else 0.36)
         items = []
         n = len(sc["actors"])
         for k, a in enumerate(sc["actors"]):
@@ -101,10 +133,11 @@ class Stage:
             else:
                 X = X0
             back = a["depth"] == "back"
-            items.append((1 if back else 0, k, ch, X, GY - (62 if back else 0), 0.82 if back else 1.0, a, ps, at))
+            items.append((1 if back else 0, k, ch, X, GY - (62 if back else 0), (0.82 if back else 1.0) * 1.12, a, ps, at))
         xs = [it[3] for it in items]
         world.fp = (sum(xs) / len(xs), GY - 300) if xs else (W / 2, GY - 300)
         for _, k, ch, X, gy, sca, a, ps, at in sorted(items, key=lambda it: (-it[0], it[1])):
+            ch.ring = not sc.get("symbol")        # the medallion replaces the character's own sun-ring
             ch.draw(c, X, gy, sca, a["facing"], ps, at, a["emotion"])
         world.draw_front(c, lt, camx)
         c.restore()

@@ -32,13 +32,14 @@ def main():
     thumbnail.make(hero, sb["thumb_text"], thumb)
 
     src = "\n".join(f"• {s}" for s in sb["sources"])
-    desc = (f"{sb['description']}\n\n"
+    hook = scenes[0]["narration"]
+    en = sb.get("description_en") or ""
+    desc = (f"{hook}\n\n{sb['description']}\n{en}\n\n"
+            "👉 रोज़ नई अनसुनी पौराणिक कथाओं के लिए फॉलो करें | Follow for a new forgotten legend every day.\n\n"
             f"📜 आधार / Sources:\n{src}\n\n"
             "ℹ️ ये कथाएँ पुराणों और महाकाव्यों पर आधारित हैं; अलग-अलग परंपराओं में अलग संस्करण मिल सकते हैं। "
             "एनिमेशन कंप्यूटर द्वारा बनाया गया है और आवाज़ synthetic (TTS) है।\n\n"
-            "⚔️ Epic Mythological Stories | 🔥 Gods, Demons & Legendary Battles | "
-            "📜 Untold Ancient Legends | 🕉️ Hindu Mythology & Indian Epics\n\n"
-            "#shorts #hindumythology #mythology #ramayan #mahabharat #sanatandharma")
+            "#shorts #hindumythology #sanatandharma #mahabharat #ramayan")
     tags = list(dict.fromkeys(["shorts", "hindu mythology", "mythology", "ramayan", "mahabharat"] + sb["tags"]))
 
     if DRY:
