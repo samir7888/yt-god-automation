@@ -67,6 +67,27 @@ TOPICS = [
     "Drona's death and the half-truth of Ashwatthama the elephant",
     "Kartikeya (Murugan) and the Vel that defeated Surapadman",
     "Ganesha and the story of his broken tusk writing the Mahabharata",
+    # curiosity formats that get clicked: rankings, versus, mysteries, "which one is strongest"
+    "Ranking the 10 avatars of Vishnu: which avatar was truly the most powerful?",
+    "Hanuman vs Bhima: the day Hanuman blocked Bhima's path with his tail",
+    "Karna vs Arjuna: who was really the greater archer according to the epics?",
+    "Ravana held under Vali's arm: the day the ten-headed king was humbled",
+    "The 5 divine weapons of the epics: Brahmastra, Pashupatastra, Narayanastra, Vajra and Sudarshana ranked",
+    "Who was the strongest warrior in the whole Mahabharata?",
+    "The 7 immortals (Chiranjeevi) who are still alive according to the Puranas",
+    "Why Shiva wears the crescent moon: the curse of Daksha on Chandra",
+    "The 3 boons Ravana asked for, and the one mistake that destroyed him",
+    "Bhima vs Jarasandha: the 27-day wrestling match",
+    "Arjuna vs Karna: the battle where the chariot wheel sank",
+    "Which Hindu god has the most powerful weapon?",
+    "Mahishasura's boon: why only a woman could defeat him",
+    "Indra's 5 biggest defeats: the king of gods who lost his throne",
+    "Brahma's 5th head: why Shiva cut it and why Brahma is rarely worshipped",
+    "The mystery of Dwarka: the golden city of Krishna that sank into the sea",
+    "Lakshmana Rekha: what really happened according to the Ramayana",
+    "Ashwatthama vs the Pandavas: the night raid and the Brahmashira weapon",
+    "The 10 heads of Ravana: what each head actually represents",
+    "Eklavya vs Arjuna: was Drona unfair? the full story",
 ]
 
 

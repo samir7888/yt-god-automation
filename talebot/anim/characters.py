@@ -9,7 +9,7 @@ HEADS = ["human", "vanara", "demon", "lion", "elephant", "bird"]
 CROWNS = ["kirita", "jata", "horns", "turban", "hair_bun", "none"]
 PROPS = ["none", "sword", "mace", "bow", "trident", "chakra", "flute", "spear", "axe", "shield", "conch", "lotus", "mountain"]
 EXTRAS = ["tail", "wings", "snake", "halo", "garland", "tilak", "third_eye", "moustache", "beard", "fangs", "ash", "crescent"]
-EMOTIONS = ["neutral", "angry", "joy", "fear", "sad", "awe"]
+EMOTIONS = ["neutral", "serene", "angry", "joy", "fear", "sad", "awe"]
 BUILD = {"slim": 48, "normal": 58, "heavy": 74, "giant": 84}
 
 
@@ -92,6 +92,18 @@ class Character:
             pulse = 1 + 0.06 * math.sin(t * 3.1)
             c.drawCircle(Sc[0], Sc[1] - 60, 330 * pulse, rad_paint(Sc[0], Sc[1] - 60, 330 * pulse,
                                                                     [(*ac, 190), (*ac, 70), (*ac, 0)], [0, 0.5, 1]))
+        if s["aura"] and getattr(self, "ring", True):       # spiky gold prabhamandal behind divine figures
+            rc = (Sc[0], Sc[1] - 70)
+            c.save(); c.translate(*rc); c.rotate(t * 9)
+            pts = []
+            for i in range(56):
+                a = i * math.pi / 28
+                rr = 330 if i % 2 == 0 else 292
+                pts.append((math.cos(a) * rr, math.sin(a) * rr))
+            c.drawPath(poly(pts), fillp((236, 190, 84), 235))
+            c.drawCircle(0, 0, 286, fillp((52, 40, 52), 120))
+            c.drawCircle(0, 0, 272, strokep((255, 232, 160), 4, 190))
+            c.restore()
         if "halo" in s["extras"]:
             c.drawCircle(Hc[0], Hc[1], 104, strokep(GOLD, 9, 230))
             c.drawCircle(Hc[0], Hc[1], 104, strokep((255, 240, 180), 22, 70))
@@ -318,7 +330,7 @@ class Character:
 
     def _eyes(self, c, t, emo, ex=21, ey=-4, turn=7, sz=1.0, iris=(35, 22, 20), glow=None, brow=6, bcol=None):
         blink = (t % 3.7) < 0.11
-        k = {"neutral": 1, "angry": 0.72, "joy": 0, "fear": 1.35, "sad": 0.82, "awe": 1.25}.get(emo, 1)
+        k = {"neutral": 1, "serene": 0.62, "angry": 0.72, "joy": 0, "fear": 1.35, "sad": 0.82, "awe": 1.25}.get(emo, 1)
         bcol = bcol or self.hair
         for sx in (-1, 1):
             x = sx * ex + turn
@@ -339,6 +351,9 @@ class Character:
         x = turn
         if emo in ("neutral",):
             p = skia.Path(); p.moveTo(x - 10, y); p.quadTo(x, y + 4, x + 10, y)
+            c.drawPath(p, strokep(lip, 4))
+        elif emo == "serene":     # gentle closed-lip smile: gods should look calm, not shocked
+            p = skia.Path(); p.moveTo(x - 13, y - 1); p.quadTo(x, y + 12, x + 13, y - 1)
             c.drawPath(p, strokep(lip, 4))
         elif emo == "angry":
             p = skia.Path(); p.moveTo(x - 15, y + 5); p.quadTo(x, y - 8, x + 15, y + 5); p.quadTo(x, y + 14, x - 15, y + 5)
