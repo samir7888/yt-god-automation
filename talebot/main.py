@@ -6,7 +6,7 @@ from .anim.engine import Stage
 DRY = os.environ.get("DRY_RUN") == "1"
 
 
-def main():
+def classic_main():
     work = Path("work")
     work.mkdir(exist_ok=True)
 
@@ -47,6 +47,14 @@ def main():
         return
     uploader.upload(final, thumb, sb["title"] + " #shorts", desc, tags)
     topics.mark_used(topic)
+
+
+def main():
+    """Default: English POV-dialogue Shorts (talebot.dlg). STYLE=classic keeps the old Hindi narration pipeline."""
+    if os.environ.get("STYLE", "dialogue").lower() == "classic":
+        return classic_main()
+    from .dlg.main import main as dlg_main
+    return dlg_main()
 
 
 if __name__ == "__main__":
