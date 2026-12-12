@@ -12,11 +12,11 @@ def _client():
     return build("youtube", "v3", credentials=creds)
 
 
-def upload(video, thumb, title, description, tags):
+def upload(video, thumb, title, description, tags, lang="hi", category=None):
     yt = _client()
     body = {"snippet": {"title": title[:100], "description": description[:4900], "tags": tags,
                         "categoryId": os.environ.get("YT_CATEGORY", "24"),
-                        "defaultLanguage": "hi", "defaultAudioLanguage": "hi"},
+                        "defaultLanguage": lang, "defaultAudioLanguage": lang},
             "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}}
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(video, chunksize=-1, resumable=True))

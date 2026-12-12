@@ -4,6 +4,9 @@ import math, os
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 TW, TH = 1280, 720
+LATIN = ["/usr/share/fonts/truetype/noto/NotoSans-Black.ttf", "/usr/share/fonts/truetype/noto/NotoSans-ExtraBold.ttf",
+         "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "C:/Windows/Fonts/impact.ttf"]
 FONTS = [os.environ.get("CAPTION_FONT", ""), "fonts/NotoSansDevanagari-Bold.ttf",
          "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Black.ttf",
          "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
@@ -11,8 +14,11 @@ FONTS = [os.environ.get("CAPTION_FONT", ""), "fonts/NotoSansDevanagari-Bold.ttf"
 YEL, WHITE, RED = (255, 214, 0), (255, 255, 255), (214, 36, 44)
 
 
+_LATIN_MODE = [False]
+
+
 def _font(size):
-    for p in FONTS:
+    for p in (LATIN if _LATIN_MODE[0] else FONTS):
         if p and os.path.exists(p):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
@@ -57,7 +63,8 @@ def _rays(size, center, n=18, color=(255, 205, 90), alpha=70):
     return lay.filter(ImageFilter.GaussianBlur(3))
 
 
-def make(image_path, text, out_path):
+def make(image_path, text, out_path, badge=None):
+    _LATIN_MODE[0] = text.isascii()
     src = Image.open(image_path).convert("RGB")                       # 1080x1920 hero close-up
     # ---- background: blown-up, blurred, darkened, warm
     bg = src.resize((TW, int(TW * src.height / src.width)), Image.LANCZOS)
@@ -67,7 +74,7 @@ def make(image_path, text, out_path):
     hero_h = TH
     # ---- hero crop: head + torso region of the close-up
     side = 1000                                                          # head sits at the frame centre
-    x0, y0 = (src.width - side) // 2, src.height // 2 - side // 2 - 40
+    x0, y0 = (src.width - side) // 2, src.height // 2 - side // 2 - 170
     crop = src.crop((x0, y0, x0 + side, y0 + side))
     hero_w = int(crop.width * hero_h / crop.height)
     hero = ImageEnhance.Contrast(ImageEnhance.Color(crop.resize((hero_w, hero_h), Image.LANCZOS)).enhance(1.25)).enhance(1.12)
@@ -117,7 +124,7 @@ def make(image_path, text, out_path):
     # ---- badge
     d = ImageDraw.Draw(canvas)
     bf = _font(46)
-    label = "अनसुनी कथा"
+    label = badge or ("UNTOLD STORY" if text.isascii() else "अनसुनी कथा")
     bw = int(bf.getlength(label)) + 56
     d.rounded_rectangle((34, 30, 34 + bw, 104), 18, fill=RED, outline=(255, 255, 255), width=4)
     d.text((34 + 28, 38), label, font=bf, fill=WHITE)
