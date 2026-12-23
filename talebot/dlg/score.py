@@ -287,12 +287,8 @@ def compose(total, curve, impacts=(), seed=7):
         a = int(tm * SR)
         if a < n:
             mix[:, a:a + len(b)] += _stereo(b[:n - a])[:, :min(len(b), n - a)]
-    # 6. closing gong
-    g = gong(5.0) * 0.28
-    a = max(0, n - int(5.0 * SR) - int(0.2 * SR))
-    mix[:, a:a + len(g)] += _stereo(g)[:, :n - a]
     mix = _reverb(mix, 2.4, 0.34, seed)
-    fade = np.minimum(1.0, np.minimum(t / 1.2, (total - t) / 2.0))
+    fade = np.minimum(1.0, np.minimum(t / 0.05, (total - t) / 0.25))
     mix *= fade
     mix *= 0.9 / (np.abs(mix).max() + 1e-9)
     return mix.astype(np.float32)

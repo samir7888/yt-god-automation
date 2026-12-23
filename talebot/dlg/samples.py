@@ -1,17 +1,24 @@
-"""Hand-written example script (also used for offline tests). Karna gives away his armour to a disguised Indra."""
+"""Hand-written Hindi example script (also the offline test fixture): Karna gives his kavach to a disguised Indra
+(Mahabharata, Vana Parva - Kundalaharana: Surya warns him; Karna gives anyway and asks for Indra's Shakti)."""
+
+
+def _l(speaker, text, emotion, gesture="idle", frame=None, tension=0.6, pause=0.14, **kw):
+    return dict(speaker=speaker, text=text, emotion=emotion, gesture=gesture, frame=frame, tension=tension, pause=pause, **kw)
+
+
+_K, _I, _S = dict(name="Karna", x=0.28, facing=1), dict(name="Indra", x=0.72, facing=-1), dict(name="Surya", x=0.72, facing=-1)
+
 SAMPLE = dict(
-    title="Karna vs Indra: The Day He Gave Away His Armor | Mahabharata",
-    pov="POV: You are Karna and the king of gods begs you for your life", thumb_text="HE KNEW. HE GAVE.",
-    description=("Karna knew the beggar at his door was Indra in disguise. He gave away his divine armor anyway. "
-                 "Mahabharata, Vana Parva: the story of Karna, Surya's warning and Indra's trick.\n\n"
-                 "In the epic, Karna was born with kavach and kundal that made him nearly invincible. Indra took them to protect his son Arjuna.\n\n"
-                 "Was Karna foolish or the greatest giver in history? Tell us below."),
-    tags=["karna", "karna and indra", "mahabharata", "mahabharata stories", "karna kavach kundal", "hindu mythology", "indian mythology",
-          "karna daan", "mahabharat animation", "karna vs arjuna", "dharma", "epic stories", "indra"],
-    hashtags=["#Mahabharata", "#Karna", "#HinduMythology", "#Shorts"], sources=["Mahabharata, Vana Parva (Kundalaharana)"],
+    title="कर्ण ने जान जानकर भी कवच क्यों दिया? | Mahabharata",
+    pov="जब देवराज इन्द्र ने कर्ण से उसकी जान माँगी",
+    thumb_text="जान या वचन?",
+    end_card="कर्ण सही था या गलत?",
+    description="भेष बदलकर आए इन्द्र ने कर्ण से उसका कवच माँगा। कर्ण सच जानता था, फिर भी उसने दान दिया।\n\nमहाभारत के वन पर्व की कथा।",
+    tags=["कर्ण", "कर्ण का कवच", "इन्द्र", "महाभारत कथा", "karna", "karna kavach kundal", "mahabharata hindi", "दानवीर कर्ण"],
+    hashtags=["#Mahabharata", "#कर्ण", "#महाभारत", "#Shorts"], sources=["महाभारत, वन पर्व (कुण्डलाहरण)"],
     cast=dict(
         Karna=dict(gender="male", voice="proud", skin="#D9A066", hair="#3a2418", outfit="armor", headwear="sun_crown", top="#7a4a2a",
-                   top2="#EBBE46", bottom="#B02A2A", extras=["cape", "earrings", "armlets"], cape="#8e1f2c", scale=1.0),
+                   top2="#EBBE46", bottom="#B02A2A", extras=["cape", "earrings", "armlets"], cape="#8e1f2c"),
         Indra=dict(gender="male", voice="villain", skin="#C98E5A", hair="#d8d8d8", outfit="robe", headwear="jata", top="#E07A20",
                    top2="#F0C050", extras=["long_beard", "ash", "tilak"], holds="staff", scale=0.95),
         Surya=dict(gender="male", voice="calm_god", skin="#F2A33A", hair="#5a2a10", outfit="bare", headwear="crown_tall", top="#E8C23A",
@@ -19,42 +26,36 @@ SAMPLE = dict(
     ),
     custom_props={},
     scenes=[
-        dict(env=dict(kind="heaven", time="night", fx=["fog"]), flashback=False,
-             chars=[dict(name="Karna", x=0.27, facing=1), dict(name="Surya", x=0.74, facing=-1)],
-             set=[dict(name="moon", x=0.5, y=0.2, h=0.1, layer="back", enter=dict(type="fade"))],
-             lines=[
-                 dict(speaker="Surya", text="Karna, WAKE UP! Tomorrow, Indra will beg you for your armor.", emotion="shout", gesture="point",
-                      frame="close", tension=0.7, pause=0.2, sfx=[dict(name="gasp", at_word=0)],
-                      props=[dict(name="exclaim", x=0.7, y=0.22, h=0.11, layer="front", enter=dict(type="pop", at_word=5), rot=8)]),
-                 dict(speaker="Karna", text="Indra? The king of the gods... begging ME?", emotion="shock", gesture="hands_up", frame="close", tension=0.6, pause=0.2),
-                 dict(speaker="Surya", text="He will come as a poor priest. Refuse him, or you die in the war.", emotion="determined", gesture="raise_finger", frame="medium", tension=0.7, pause=0.25),
-                 dict(speaker="Karna", text="Father, no one has ever left my door empty-handed.", emotion="proud", gesture="chest", frame="close", tension=0.65, pause=0.2),
-                 dict(speaker="Surya", text="That armor is the ONLY thing keeping you alive!", emotion="angry", gesture="fist", frame="close", tension=0.8, pause=0.55,
-                      sfx=[dict(name="thud", at_word=7)],
-                      props=[dict(name="kavach", x=0.27, y=0.6, h=0.12, layer="front", attach="Karna.chest", enter=dict(type="pop", at_word=3),
-                                  do=[dict(type="pulse", at_word=4, dur=1.4)])]),
-             ]),
-        dict(env=dict(kind="river", time="dawn", fx=["birds"]), flashback=False,
-             chars=[dict(name="Karna", x=0.28, facing=1), dict(name="Indra", x=0.72, facing=-1)],
+        dict(env=dict(kind="river", time="dawn", fx=["birds"]), chars=[_K, _I],
              set=[dict(name="sun", x=0.78, y=0.46, h=0.3, layer="back", enter=dict(type="rise", dur=1.2))],
              lines=[
-                 dict(speaker="Indra", text="Great Karna... they say you NEVER refuse a request.", emotion="smug", gesture="spread", frame="wide", tension=0.5, pause=0.2),
-                 dict(speaker="Karna", text="They say right, Brahmin. Ask, and it is yours.", emotion="calm", gesture="spread", frame="medium", tension=0.5, pause=0.25),
-                 dict(speaker="Indra", text="Your armor. And the earrings you were born with.", emotion="smug", gesture="point", frame="close", tension=0.85, pause=0.5, impact=True,
-                      sfx=[dict(name="clang", at_word=3)],
-                      props=[dict(name="kundal", x=0.3, y=0.4, h=0.07, layer="front", attach="Karna.head", enter=dict(type="pop", at_word=7),
-                                  do=[dict(type="shake", at_word=8, dur=0.6, amp=10)])]),
-                 dict(speaker="Karna", text="...You are not a priest.", emotion="shock", gesture="point", frame="close", tension=0.8, pause=0.4),
-                 dict(speaker="Indra", text="Does it matter who is asking?", emotion="mock", gesture="shrug", frame="close", tension=0.8, pause=0.45),
-                 dict(speaker="Karna", text="No. It does not.", emotion="calm", gesture="head_down", frame="close", tension=0.85, pause=0.5),
-                 dict(speaker="Karna", text="I know this armor is my life. I know who you are. Still... take it.", emotion="grief", gesture="clutch", frame="medium", tension=0.95, pause=0.4, impact=True,
-                      props=[dict(name="kavach", x=0.28, y=0.6, h=0.13, layer="front", attach="Karna.chest", enter=dict(type="pop", at_word=3),
-                                  do=[dict(type="pulse", at_word=5, dur=1.0), dict(type="fly", at_word=12, dur=0.9, to=[0.72, 0.58], arc=200, point=False)])]),
-                 dict(speaker="Narrator", text="He gave away his only shield. And smiled.", emotion="awe", gesture="idle", frame="wide", tension=0.7, pause=0.55,
-                      sfx=[dict(name="bell", at_word=0)],
-                      props=[dict(name="sparkle", x=0.72, y=0.5, h=0.1, layer="front", enter=dict(type="pop", at_word=2), do=[dict(type="spin", at_word=2, rate=120, dur=1.5)])]),
-                 dict(speaker="Indra", text="Why... would you do this?", emotion="sad", gesture="head_down", frame="close", tension=0.5, pause=0.6),
-                 dict(speaker="Karna", text="Gods take, Indra. Men like me give.", emotion="calm", gesture="point", frame="close", tension=0.3, pause=0.3, sfx=[dict(name="gong", at_word=0)]),
+                 _l("Indra", "कर्ण! अपना कवच मुझे दे दो। अभी!", "shout", "point", "close", 0.85, sfx=[dict(name="clang", at_word=2)]),
+                 _l("Karna", "तुम... कोई साधारण ब्राह्मण नहीं हो।", "shock", "point", "close", 0.75),
+             ]),
+        dict(env=dict(kind="heaven", time="night", fx=["fog"]), flashback=True, chars=[_K, _S],
+             set=[dict(name="moon", x=0.5, y=0.22, h=0.1, layer="back")],
+             lines=[
+                 _l("Surya", "सावधान बेटा! कल इन्द्र भेष बदलकर आएगा।", "shout", "raise_finger", "medium", 0.7, sfx=[dict(name="gong", at_word=0)]),
+                 _l("Surya", "कवच गया, तो तुम्हारी जान भी जाएगी!", "angry", "fist", "close", 0.85, impact=True, cutaway="kavach"),
+                 _l("Karna", "पिताजी, मेरे द्वार से कोई खाली नहीं लौटता।", "determined", "chest", "close", 0.75),
+             ]),
+        dict(env=dict(kind="river", time="dusk", fx=["embers"]), chars=[_K, _I],
+             set=[dict(name="sun", x=0.22, y=0.5, h=0.34, layer="back")],
+             lines=[
+                 _l("Indra", "सब जानकर भी दोगे?", "mock", "shrug", "close", 0.8, pause=0.25),
+                 _l("Karna", "जानता हूँ, ये कवच मेरी साँस है।", "grief", "clutch", "medium", 0.85),
+                 _l("Karna", "फिर भी... लीजिए!", "determined", "spread", "medium", 0.95, impact=True,
+                    props=[dict(name="kavach", x=0.28, y=0.6, h=0.13, layer="front", attach="Karna.chest", enter=dict(type="pop", at_word=0),
+                                do=[dict(type="fly", at_word=2, dur=0.8, to=[0.72, 0.56], arc=200, point=False)])]),
+                 _l("Narrator", "और कर्ण ने अपना कवच उतार दिया।", "awe", tension=0.9, pause=0.25, cutaway="kavach", sfx=[dict(name="heartbeat", at_word=0)]),
+                 _l("Indra", "माँगो कर्ण... बदले में क्या चाहिए?", "sad", "head_down", "close", 0.7),
+             ]),
+        dict(env=dict(kind="battlefield", time="storm", fx=["dust", "embers"]), chars=[_K, _I],
+             set=[dict(name="flag", x=0.9, y=0.68, h=0.2, layer="back")],
+             lines=[
+                 _l("Karna", "आपकी अमोघ शक्ति!", "smug", "point_up", "close", 0.9, sfx=[dict(name="clang", at_word=2)]),
+                 _l("Narrator", "एक ऐसा अस्त्र, जो केवल एक बार चलेगा।", "awe", tension=0.9, cutaway="vajra"),
+                 _l("Karna", "कवच आपका हुआ। नाम मेरा रहेगा।", "calm", "chest", "close", 0.4, pause=0.0, sfx=[dict(name="bell", at_word=0)]),
              ]),
     ],
 )

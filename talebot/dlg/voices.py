@@ -7,25 +7,30 @@ import asyncio, os, subprocess, json
 import numpy as np
 import edge_tts
 
-# archetype -> candidate voices (first one that works is used)
+# archetype -> candidate voices (first one that works is used).
+# Edge TTS has only two native Hindi voices (Madhur, Swara). The "Multilingual" voices also speak Hindi and give other
+# characters their own timbre; they may carry a slight accent. HINDI_NATIVE=1 forces Madhur/Swara only (pitch-varied).
+_M, _F = "hi-IN-MadhurNeural", "hi-IN-SwaraNeural"
 VOICES = {
-    "narrator":   ["en-GB-RyanNeural", "en-US-GuyNeural"],
-    "hero":       ["en-US-AndrewNeural", "en-US-GuyNeural"],
-    "proud":      ["en-GB-ThomasNeural", "en-US-ChristopherNeural"],
-    "calm_god":   ["en-IN-PrabhatNeural", "en-US-BrianNeural"],
-    "villain":    ["en-US-DavisNeural", "en-US-EricNeural"],
-    "elder":      ["en-US-RogerNeural", "en-GB-RyanNeural"],
-    "young":      ["en-US-SteffanNeural", "en-US-AndrewNeural"],
-    "woman":      ["en-IN-NeerjaNeural", "en-US-JennyNeural"],
-    "queen":      ["en-GB-SoniaNeural", "en-US-AriaNeural"],
-    "wise_woman": ["en-US-AvaNeural", "en-US-JennyNeural"],
-    "default":    ["en-US-GuyNeural"],
+    "narrator":   [_F],
+    "hero":       [_M],
+    "proud":      [_M],
+    "calm_god":   ["en-US-BrianMultilingualNeural", _M],
+    "villain":    ["de-DE-FlorianMultilingualNeural", _M],
+    "elder":      ["en-US-AndrewMultilingualNeural", _M],
+    "young":      ["en-AU-WilliamMultilingualNeural", _M],
+    "woman":      [_F],
+    "queen":      ["en-US-EmmaMultilingualNeural", _F],
+    "wise_woman": ["en-US-AvaMultilingualNeural", _F],
+    "default":    [_M],
 }
+if os.environ.get("HINDI_NATIVE") == "1":
+    VOICES = {k: [v[-1]] for k, v in VOICES.items()}
 # archetype -> (base rate %, base pitch Hz, ffmpeg fx)
 PROFILE = {
-    "narrator": (-6, -4, ""), "hero": (0, 0, ""), "proud": (-4, -6, ""), "calm_god": (-8, -6, "divine"),
-    "villain": (-6, -16, "dark"), "elder": (-12, -10, ""), "young": (4, 6, ""), "woman": (0, 0, ""),
-    "queen": (-4, -2, ""), "wise_woman": (-6, -2, "divine"), "default": (0, 0, ""),
+    "narrator": (2, -4, ""), "hero": (4, 0, ""), "proud": (2, -7, ""), "calm_god": (-2, -6, "divine"),
+    "villain": (-2, -12, "dark"), "elder": (-4, -8, ""), "young": (8, 8, ""), "woman": (4, 0, ""),
+    "queen": (0, -4, ""), "wise_woman": (-2, -2, "divine"), "default": (4, 0, ""),
 }
 # emotion -> (rate delta %, pitch delta Hz, volume delta %)
 EMO = {

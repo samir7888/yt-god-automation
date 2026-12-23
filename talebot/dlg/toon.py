@@ -332,7 +332,7 @@ class Toon:
         bob = st.get("bob", 0.0)
         c.translate(0, bob)
         self._cape(c, t, st.get("mood", 0.0))
-        self._legs(c, t)
+        self._legs(c, t, st.get("walk", 0.0))
         self._lower(c)
         # back arm first
         g = POSE.get(st.get("gesture", "idle"), POSE["idle"])
