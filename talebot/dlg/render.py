@@ -8,19 +8,21 @@ from . import toon, env as envmod, props as propmod, score, voices
 
 W, H, FPS = 1080, 1920, 30
 GY = envmod.GY
-LEAD, TAIL = 0.45, 1.8
-HOLD_PROP = {   # holds -> (svg prop, height px, anchor, rotation deg)
-    "bow": ("bow", 380, (0.62, 0.5), 0), "sword": ("sword", 360, (0.5, 0.9), -8), "mace": ("mace", 330, (0.5, 0.82), -10),
-    "trident": ("trident", 460, (0.5, 0.72), 0), "staff": ("staff", 520, (0.5, 0.75), 0), "spear": ("spear", 540, (0.5, 0.7), 0),
+LEAD, TAIL = 0.04, 1.0          # speech starts at once; ~1 s after the last word the video hard-cuts back to frame 1 (loop)
+HOLD_PROP = {   # holds -> (svg prop, height px, anchor, rotation deg). Tall props lean OUTWARD so they never cross the face.
+    "bow": ("bow", 380, (0.62, 0.5), 0), "sword": ("sword", 360, (0.5, 0.9), 24), "mace": ("mace", 330, (0.5, 0.82), 16),
+    "trident": ("trident", 460, (0.5, 0.72), 18), "staff": ("staff", 520, (0.5, 0.75), 20), "spear": ("spear", 540, (0.5, 0.7), 20),
     "shield": ("shield", 210, (0.5, 0.5), 0), "lotus": ("lotus", 120, (0.5, 0.9), 0), "chakra": ("chakra", 160, (0.5, 0.5), 0),
     "conch": ("conch", 110, (0.5, 0.5), 0), "scroll": ("scroll", 120, (0.5, 0.5), 0), "flute": ("arrow", 150, (0.5, 0.5), 0)}
-FONT_BOLD = ["/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+FONT_BOLD = [os.environ.get("CAPTION_FONT", ""),
+             "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf", "fonts/NotoSansDevanagari-Bold.ttf",
+             "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
              "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
 
 
 def _font(size):
     for p in FONT_BOLD:
-        if os.path.exists(p):
+        if p and os.path.exists(p):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
@@ -51,7 +53,7 @@ def chunk_words(words, per=5):
     chunks, cur = [], []
     for i, (_, _, w) in enumerate(words):
         cur.append(i)
-        if len(cur) >= per or re.search(r"[.!?,;:\u2014]$", w) and len(cur) >= 2:
+        if len(cur) >= per or re.search(r"[.!?,;:\u2014\u0964]$", w) and len(cur) >= 2:
             chunks.append(cur); cur = []
     if cur:
         if chunks and len(cur) == 1:
@@ -105,6 +107,18 @@ def blit(frame, rgba, cx, cy, alpha=1.0):
     frame[ys:ye, xs:xe] = (reg * (1 - a) + s[..., :3].astype(np.float32) * a).astype(np.uint8)
 
 
+def end_card(text):
+    f = _font(46)
+    w = int(f.getlength(text)) + 90
+    img = Image.new("RGBA", (w + 20, 150), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((10, 10, 10 + w, 100), 28, fill=(255, 214, 0, 255), outline=(20, 20, 20, 255), width=5)
+    d.text((10 + w / 2, 55), text, font=f, fill=(20, 20, 20), anchor="mm")
+    cx = 10 + w / 2
+    d.polygon([(cx - 26, 108), (cx + 26, 108), (cx, 142)], fill=(255, 214, 0, 255), outline=(20, 20, 20, 255))
+    return np.asarray(img)
+
+
 # ------------------------------------------------------------------------------------------------ timeline
 class Film:
     def __init__(self, sb, tts, res_w=1080):
@@ -137,6 +151,7 @@ class Film:
             ch = chunk_words(s["words"])
             s["chunks"] = [(c, caption_images(s["words"], c)) for c in ch] if s["line"]["speaker"] != "" else []
         self.pov = pov_box(sb["pov"])
+        self.endcard = end_card(sb.get("end_card") or "कौन सही था? कमेंट करें")
         self._resolve_props()
         self._events()
         self.vignette = rad_paint(W / 2, H / 2, 1250, [(0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 150)], [0, .55, 1])
@@ -201,7 +216,7 @@ class Film:
 
     def _events(self):
         """Audio events + the tension curve for the score."""
-        ev, curve, imp = [], [(0.0, 0.2)], []
+        ev, curve, imp = [(0.0, "boom", 0.7), (0.0, "whoosh", 0.35)], [(0.0, 0.55)], []
         for s in self.shots:
             ln = s["line"]
             if s["i"] > 0:
@@ -218,13 +233,16 @@ class Film:
         self.sfx_events, self.curve, self.impacts = ev, curve, imp
 
     # ------------------------------------------------------------------------------------------ camera
-    def _focus(self, shot):
+    def _focus(self, shot, t=None):
         sc = self.sb["scenes"][shot["scene"]]
         ln = shot["line"]
         pos = {c["name"]: c for c in sc["chars"]}
         sp = pos.get(ln["speaker"])
         others = [c for c in sc["chars"] if c is not sp]
         fr = ln["frame"]
+        # a new angle every ~2.5 s: long lines cut to a second angle halfway through (eye never rests)
+        if t is not None and shot["dur"] > 2.7 and t - shot["speak0"] > shot["dur"] * 0.5 and ln["speaker"] != "Narrator":
+            fr = {"close": "over", "over": "close", "medium": "close", "wide": "medium"}.get(fr, fr)
         if sp is None:
             return 1.04, W / 2, GY - 440
         spx = sp["x"] * W
@@ -243,9 +261,16 @@ class Film:
         return 1.04, W / 2, GY - 440
 
     def _camera(self, shot, t):
-        z, cx, cy = self._focus(shot)
+        z, cx, cy = self._focus(shot, t)
         k = ease((t - shot["t0"]) / max(0.5, shot["t1"] - shot["t0"]))
         z *= 1 + 0.07 * k
+        if shot["i"] == 0 and t < 0.35:                       # the very first frames snap in: motion stops the scroll
+            z *= 1 + 0.16 * (1 - t / 0.35) ** 2
+        for (w0, wd, w) in shot["words"]:                     # tiny camera punch on stressed words
+            if w0 <= t < w0 + 0.22 and (len(w) > 1 and w.isupper() or w.endswith("!")):
+                z *= 1 + 0.06 * math.sin((t - w0) / 0.22 * math.pi)
+        if self._new_scene(shot) and t - shot["t0"] < 0.4:        # punchy transition into every new scene
+            z *= 1 + 0.5 * (1 - ease((t - shot["t0"]) / 0.4))
         if shot["line"]["impact"] and 0 <= t - shot["speak0"] < 0.6:
             a = 14 * (1 - (t - shot["speak0"]) / 0.6)
             cx += a * math.sin(t * 70); cy += a * math.cos(t * 63)
@@ -258,7 +283,7 @@ class Film:
         name, h, anchor, rot = HOLD_PROP[holds]
         c.save()
         c.translate(*hand)
-        self.bank.draw(c, name, 0, 0, h, rot=rot - (12 if gesture in ("point", "raise_finger") else 0), anchor=anchor)
+        self.bank.draw(c, name, 0, 0, h, rot=rot - (8 if gesture in ("point", "raise_finger") else 0), anchor=anchor)
         c.restore()
 
     def _char_state(self, name, shot, t, is_spk):
@@ -325,6 +350,100 @@ class Film:
             self.bank.draw(c, p["name"], st["x"], st["y"], q["height"], rot=st["rot"], alpha=st["alpha"], flip=p.get("flip", False),
                            sx=st["sx"], sy=st["sy"])
 
+    def _new_scene(self, shot):
+        return shot["li"] == 0 and shot["i"] > 0
+
+    def _motion(self, ch, shot, t, is_spk):
+        """Body acting: walk into new scenes, lunge when angry, hop when shocked, tremble when shouted at."""
+        lt = t - shot["speak0"]
+        emo, f = shot["line"]["emotion"], ch["facing"]
+        dx = dy = walk = 0.0
+        if self._new_scene(shot) and t - shot["t0"] < 0.6:
+            k = ease((t - shot["t0"]) / 0.6)
+            dx -= f * 430 * (1 - k)
+            walk = 1 - k
+            dy -= 14 * abs(math.sin((t - shot["t0"]) * 14)) * (1 - k)
+        hot = emo in ("angry", "shout", "determined", "mock")
+        if is_spk and hot:
+            dx += f * 42 * ease(lt / 0.18)
+        if is_spk and emo in ("shock", "fear") and 0 <= lt < 0.36:
+            dy -= 55 * math.sin(math.pi * lt / 0.36)
+        if not is_spk and (hot or shot["line"]["impact"]) and 0 <= lt < 0.8:
+            dx += -f * 28 * ease(lt / 0.2) + 7 * math.sin(t * 58) * (1 - lt / 0.8)
+        return dx, dy, walk
+
+    def _emote(self, c, emo, x, head_y, facing, sc, t, lt):
+        """Comic-style reaction symbol next to the head."""
+        k = ease(lt / 0.22)
+        if k <= 0:
+            return
+        pop = k * (1 + 0.25 * math.sin(math.pi * min(1.0, lt / 0.22)))
+        ex, ey = x - facing * 148 * sc, head_y - 74 * sc
+        c.save()
+        c.translate(ex, ey)
+        c.scale(pop * sc, pop * sc)
+        if emo in ("angry", "determined"):
+            pulse = 1 + 0.14 * math.sin(t * 11)
+            c.scale(pulse, pulse)
+            for a in (0, 90, 180, 270):
+                c.save(); c.rotate(a)
+                p = skia.Path(); p.moveTo(8, -34); p.quadTo(8, -8, 34, -8)
+                c.drawPath(p, strokep((20, 16, 30), 17)); c.drawPath(p, strokep((235, 48, 48), 10))
+                c.restore()
+        elif emo in ("shock", "fear"):
+            self.bank.draw(c, "exclaim", 0, 0, 112, rot=-facing * 14)
+            for a in (-60, -20, 20):
+                r = math.radians(a - 90)
+                c.drawLine(math.cos(r) * 68, math.sin(r) * 68, math.cos(r) * 98, math.sin(r) * 98, strokep((20, 16, 30), 8))
+        elif emo in ("sad", "grief"):
+            drop = (lt * 0.9) % 1.0
+            self.bank.draw(c, "tear", facing * 118, 96 + 130 * drop, 46, alpha=1 - drop * 0.6)
+            self.bank.draw(c, "tear", 0, 6 + 20 * math.sin(t * 4), 54)
+        elif emo in ("smug", "mock", "joy"):
+            self.bank.draw(c, "sparkle", 0, 0, 74 + 14 * math.sin(t * 9), rot=t * 90)
+        c.restore()
+
+    def _speed_lines(self, c, lt, seed):
+        r = np.random.default_rng(seed)
+        a = int(170 * (1 - lt / 0.5))
+        for _ in range(46):
+            ang = r.uniform(0, 2 * math.pi)
+            r0, r1 = r.uniform(620, 820), 1400
+            ux, uy = math.cos(ang), math.sin(ang)
+            path = skia.Path()
+            path.moveTo(W / 2 + ux * r0, H / 2 + uy * r0)
+            path.lineTo(W / 2 + ux * r1 - uy * 16, H / 2 + uy * r1 + ux * 16)
+            path.lineTo(W / 2 + ux * r1 + uy * 16, H / 2 + uy * r1 - ux * 16)
+            path.close()
+            c.drawPath(path, fillp((255, 255, 255), a))
+
+    def _cutaway(self, c, name, t, lt):
+        """The key object of the story, huge, with turning light rays."""
+        cx, cy = W / 2, 860
+        c.drawRect(skia.Rect.MakeWH(W, H), fillp((14, 8, 30), 170))
+        c.save(); c.translate(cx, cy); c.rotate(t * 16)
+        for i in range(14):
+            a0 = i * 2 * math.pi / 14
+            path = skia.Path(); path.moveTo(0, 0)
+            path.lineTo(math.cos(a0) * 1300, math.sin(a0) * 1300)
+            path.lineTo(math.cos(a0 + 0.2) * 1300, math.sin(a0 + 0.2) * 1300)
+            path.close()
+            c.drawPath(path, fillp((255, 196, 80), 46))
+        c.restore()
+        c.drawCircle(cx, cy, 520, rad_paint(cx, cy, 520, [(255, 214, 120, 190), (255, 170, 60, 60), (255, 150, 40, 0)], [0, .5, 1]))
+        k = ease(lt / 0.3)
+        size = 560 * (k * (1 + 0.2 * math.sin(math.pi * min(1.0, lt / 0.3)))) * (1 + 0.08 * min(lt, 3.0) / 3.0)
+        if size > 4:
+            _, w, h = self.bank.pic(name)
+            height = size if h >= w else size * h / w * 1.25
+            self.bank.draw(c, name, cx, cy + 16 * math.sin(t * 2.4), height, rot=4 * math.sin(t * 1.7))
+        r = np.random.default_rng(5)
+        for i in range(16):
+            px, py, ph = r.uniform(120, 960), r.uniform(430, 1290), r.uniform(0, 6.28)
+            s = max(0.0, math.sin(t * 3.4 + ph))
+            if s > 0.1:
+                self.bank.draw(c, "sparkle", px, py, 62 * s)
+
     def frame(self, t, overlays=True):
         shot = next((s for s in self.shots if s["t0"] <= t < s["t1"]), self.shots[-1])
         sc = self.sb["scenes"][shot["scene"]]
@@ -340,24 +459,38 @@ class Film:
             pf = skia.Paint(); pf.setColorFilter(skia.ColorFilters.Matrix(sep))
             c.saveLayer(None, pf)
         sc["_env"].draw(c, t)
-        hands = {}
+        hands, reacting = {}, []
+        cut = ln.get("cutaway")
         self._draw_props(c, shot["scene"], "back", t, hands)
         order = sorted(sc["chars"], key=lambda ch: (ch["name"] == ln["speaker"], ch["x"]))
-        for ch in order:
+        for ch in ([] if cut else order):
             tn = self.chars[ch["name"]]
             is_spk = ch["name"] == ln["speaker"]
             st = self._char_state(ch["name"], shot, t, is_spk)
             x = ch["x"] * W
-            hand = tn.draw(c, x, GY, ch["facing"], st, t, prop_draw=self._hold_draw)
+            dx, dy, walk = self._motion(ch, shot, t, is_spk)
+            st["walk"] = walk
+            x += dx
             sca = tn.s["scale"]
+            hand = tn.draw(c, x, GY + dy, ch["facing"], st, t, prop_draw=self._hold_draw)
+            reacting.append((st["emotion"], x, GY + dy - 728 * sca, ch["facing"], sca))
             hands[ch["name"]] = dict(x=x, sc=sca, hand=(x + ch["facing"] * sca * hand[0], GY + sca * hand[1]))
         self._draw_props(c, shot["scene"], "mid", t, hands)
         self._draw_props(c, shot["scene"], "front", t, hands)
+        for emo, ex_, hy_, f_, sc_ in reacting:
+            self._emote(c, emo, ex_, hy_, f_, sc_, t, t - shot["speak0"])
         if flash:
             c.restore()
         c.restore()
         c.save(); c.scale(self.S, self.S)
+        if cut:
+            self._cutaway(c, cut, t, t - shot["t0"])
         self._draw_props(c, shot["scene"], None, t, hands, cam=(z, cx, cy))
+        lt_ = t - shot["speak0"]
+        if 0 <= lt_ < 0.5 and (ln["impact"] or ln["emotion"] in ("shout", "angry")):
+            self._speed_lines(c, lt_, shot["i"])
+        if self._new_scene(shot) and t - shot["t0"] < 0.16:
+            c.drawRect(skia.Rect.MakeWH(W, H), fillp((255, 250, 235), int(210 * (1 - (t - shot["t0"]) / 0.16))))
         c.restore()
         # screen-space: vignette + impact flash
         c.save(); c.scale(self.S, self.S)
@@ -365,10 +498,6 @@ class Film:
         lt = t - shot["speak0"]
         if ln["impact"] and 0 <= lt < 0.22:
             c.drawRect(skia.Rect.MakeWH(W, H), fillp((255, 255, 255), int(190 * (1 - lt / 0.22))))
-        if t < 0.35:
-            c.drawRect(skia.Rect.MakeWH(W, H), fillp((0, 0, 0), int(255 * (1 - t / 0.35))))
-        if t > self.total - 1.2:
-            c.drawRect(skia.Rect.MakeWH(W, H), fillp((0, 0, 0), int(255 * min(1, (t - (self.total - 1.2)) / 1.0))))
         c.restore()
         img = self.surface.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].copy()
         if not overlays:
@@ -379,6 +508,12 @@ class Film:
         if s != 1:
             pov = np.asarray(Image.fromarray(pov).resize((int(pov.shape[1] * s), int(pov.shape[0] * s)), Image.LANCZOS))
         blit(img, pov, self.RW / 2, 215 * s)
+        if t > self.total - 1.9:
+            k = min(1.0, (t - (self.total - 1.9)) / 0.25)
+            ec = self.endcard
+            if s != 1:
+                ec = np.asarray(Image.fromarray(ec).resize((int(ec.shape[1] * s), int(ec.shape[0] * s)), Image.LANCZOS))
+            blit(img, ec, self.RW / 2, (1560 + (1 - k) * 40) * s, k)
         if ln["speaker"] and shot["chunks"]:
             cur = None
             for ch, imgs in shot["chunks"]:

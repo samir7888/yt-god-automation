@@ -2,7 +2,7 @@
 import json, os, random
 from pathlib import Path
 
-STATE = "state/used_dialogue_topics.json"
+STATE = "state/used_topics.json"      # same file the workflow already commits ("Save topic history")
 TOPICS = [
     "Karna lectures Krishna about the rules of war while his chariot wheel is stuck in the mud (Mahabharata, Karna Parva)",
     "Karna gives away his divine armor to Indra who came disguised as a beggar, despite Surya's warning (Vana Parva)",
@@ -47,19 +47,42 @@ TOPICS = [
 ]
 
 
+MODERN = [
+    "Vaikuntha Helpline: a devotee calls Vishnu's customer support, and Narada is the agent who keeps transferring the call",
+    "Hanuman gets a job interview at Lanka Corp and answers every question literally (Sundara Kanda, the burning tail)",
+    "Group chat of the Pandavas the night Yudhishthira bets everything in the dice game (Sabha Parva)",
+    "Ravana's performance review: ten heads, ten opinions and one fatal mistake about Sita (Ramayana)",
+    "Krishna as the world's calmest driving instructor teaching Arjuna on the battlefield (Bhagavad Gita)",
+    "Karna's 1-star review of every teacher who rejected him, then Parashurama's reply (Mahabharata)",
+    "Indra hears that a sage's penance is getting too powerful and calls HR to send Menaka (Puranas)",
+    "Ganesha writes the Mahabharata and tells Vyasa 'no pausing' when the sage tries to slow down (Adi Parva)",
+    "Yama tries to take Markandeya's life and Shiva files the complaint (Shiva Purana)",
+    "Duryodhana's 'friend zone' speech to Karna: the day he made him king of Anga (Adi Parva)",
+    "Hanuman explains the Sanjeevani mountain delivery to a confused delivery app support agent (Yuddha Kanda)",
+    "Sugriva and Vali in a family WhatsApp group right before the duel (Kishkindha Kanda)",
+]
+
+
 def pick_topic():
+    """-> (topic, style). TOPIC env var (workflow input) wins; otherwise alternate serious face-offs and modern-twist comedy."""
+    forced = os.environ.get("TOPIC")
+    if forced:
+        return forced, "modern" if any(w in forced.lower() for w in ("helpline", "group chat", "interview", "review", "whatsapp")) else "faceoff"
     p = Path(STATE)
-    used = json.loads(p.read_text()) if p.exists() else []
-    left = [t for t in TOPICS if t not in used] or TOPICS
-    t = random.choice(left)
-    return t
+    used = (json.loads(p.read_text()) or {}).get("used", []) if p.exists() else []
+    style = "modern" if random.random() < 0.45 else "faceoff"
+    pool = MODERN if style == "modern" else TOPICS
+    left = [t for t in pool if t not in used] or pool
+    return random.choice(left), style
 
 
 def mark_used(t):
     p = Path(STATE)
     p.parent.mkdir(exist_ok=True)
-    used = json.loads(p.read_text()) if p.exists() else []
+    data = json.loads(p.read_text()) if p.exists() else {"used": []}
+    used = data.get("used", [])
     if t in used:
         used.remove(t)
     used.append(t)
-    p.write_text(json.dumps(used[-len(TOPICS):], indent=1))
+    data["used"] = used
+    p.write_text(json.dumps(data, indent=1))

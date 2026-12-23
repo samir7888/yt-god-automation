@@ -1,4 +1,4 @@
-"""English POV-dialogue Shorts: python -m talebot.main  (STYLE=classic runs the old Hindi narration pipeline)."""
+"""Hindi POV-dialogue Shorts: python -m talebot.main  (STYLE=classic runs the old Hindi narration pipeline)."""
 import os, re
 from pathlib import Path
 from . import script, voices, render, topics
@@ -6,7 +6,7 @@ from .. import thumbnail
 
 DRY = os.environ.get("DRY_RUN") == "1"
 BASE_TAGS = ["shorts", "mahabharata", "ramayana", "hindu mythology", "indian mythology", "mythology stories", "epic stories",
-             "animated story", "dharma", "krishna", "hindu gods"]
+             "animated story", "dharma", "krishna", "hindu gods", "महाभारत", "रामायण", "पौराणिक कथा", "कहानी"]
 
 
 def build_metadata(sb):
@@ -22,22 +22,25 @@ def build_metadata(sb):
             seen.add(k); tags.append(t.strip())
     hashtags = list(dict.fromkeys(sb["hashtags"] + ["#Shorts", "#HinduMythology", "#IndianMythology"]))[:6]
     desc = (f"{sb['description']}\n\n"
-            f"\U0001F3AD Characters: {cast}\n"
-            f"\U0001F4DC Source: {'; '.join(sb['sources']) or 'Indian epics'} (dramatised retelling)\n\n"
-            f"\U0001F449 New epic face-off every day - subscribe so you don't miss the next one.\n"
-            f"\U0001F4AC Who was right? Drop your take in the comments.\n\n"
+            f"\U0001F3AD पात्र: {cast}\n"
+            f"\U0001F4DC आधार: {'; '.join(sb['sources']) or 'पौराणिक महाकाव्य'} (नाट्य रूपांतरण)\n\n"
+            f"\U0001F4AC आपके हिसाब से कौन सही था? कमेंट में बताइए।\n"
+            f"\U0001F449 रोज़ नई कथा के लिए सब्सक्राइब करें।\n\n"
             f"{' '.join(hashtags)}\n\n"
-            "Animation and voices are AI-generated. Dialogue is a dramatised retelling of the traditional stories; "
-            "versions differ across texts and traditions.")
+            "एनिमेशन और आवाज़ें AI से बनी हैं। संवाद पारंपरिक कथाओं का नाट्य रूपांतरण है; "
+            "अलग-अलग ग्रंथों और परंपराओं में वर्णन भिन्न हो सकता है।")
     return title[:100], desc[:4900], tags
 
 
 def main():
     work = Path("work")
     work.mkdir(exist_ok=True)
-    topic = topics.pick_topic()
-    print(f"[topic]   {topic}")
-    sb = script.write(topic)
+    topic, style = topics.pick_topic()
+    print(f"[topic]   ({style}) {topic}")
+    if not DRY:
+        from .. import uploader
+        uploader.preflight()                      # fail in 3 seconds, not after a 7-minute render, if the YouTube token is dead
+    sb = script.write(topic, style)
     lines = [dict(speaker=l["speaker"], text=l["text"], emotion=l["emotion"]) for s in sb["scenes"] for l in s["lines"]]
     words = sum(len(l["text"].split()) for l in lines)
     print(f"[script]  {sb['title']} | {len(lines)} lines, {words} words, cast: {', '.join(sb['cast'])}")
@@ -56,7 +59,7 @@ def main():
         print("DRY_RUN: skipping upload")
         return
     from .. import uploader
-    uploader.upload(final, thumb, title, desc, tags, lang="en")
+    uploader.upload(final, thumb, title, desc, tags, lang="hi")
     topics.mark_used(topic)
 
 

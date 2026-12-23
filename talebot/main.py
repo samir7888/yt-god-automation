@@ -50,7 +50,7 @@ def classic_main():
 
 
 def main():
-    """Default: English POV-dialogue Shorts (talebot.dlg). STYLE=classic keeps the old Hindi narration pipeline."""
+    """Default: Hindi POV-dialogue Shorts (talebot.dlg). STYLE=classic keeps the old Hindi narration pipeline."""
     if os.environ.get("STYLE", "dialogue").lower() == "classic":
         return classic_main()
     from .dlg.main import main as dlg_main
