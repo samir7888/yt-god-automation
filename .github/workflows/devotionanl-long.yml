@@ -1,7 +1,7 @@
 name: devotional-long
 on:
-  schedule:
-    - cron: "47 11 * * *"   # once a day, 11:47 UTC = 5:32 PM IST (separate from the Shorts schedule)
+ 
+       # once a day, 11:47 UTC = 5:32 PM IST (separate from the Shorts schedule)
   workflow_dispatch:
     inputs:
       theme:
