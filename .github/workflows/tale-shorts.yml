@@ -1,7 +1,6 @@
 name: tale-shorts
 on:
-  schedule:
-    - cron: "17 4,14 * * *"   # twice a day (04:17 and 14:17 UTC = 9:47 AM and 7:47 PM IST)
+     # twice a day (04:17 and 14:17 UTC = 9:47 AM and 7:47 PM IST)
   workflow_dispatch:
     inputs:
       topic:
